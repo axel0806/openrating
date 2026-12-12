@@ -1,6 +1,8 @@
-# Round Swing and Rating 3.0 reconstruction
+# Round Swing and Rating 3.0 reconstruction, versions 1 to 3
 
-[Try the state inspector](win_chart.html) · [State counts](probabilities.csv) · [Current weights](openrating.json) · [Rio predictions](rio.csv)
+See [version 4](SWING.md) for the current scorer and results.
+
+[Try the state inspector](win_chart.html) · [State counts](probabilities.csv) · [Version 3 weights](openrating.json) · [Rio predictions](rio.csv)
 
 The public descriptions explain the mechanism. The uncertain part is the table of round win probabilities and the division of credit inside a team. These experiments recover estimates from round results, player totals and the separate T and CT scoreboards. All percentages in the output use percentage points per round.
 

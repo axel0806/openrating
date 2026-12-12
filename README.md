@@ -4,7 +4,7 @@
 
 Estimate **Round Swing, Rating 3.0 and KAST** from a Counter-Strike 2 server demo. Inspect a round to see how each event changed the odds and how much credit each player received.
 
-[Win probability explorer](win_chart.html) · [Research and formulas](RESEARCH.md) · [Rio results](rio.csv) · [Model weights](openrating.json)
+[Win probability explorer](win_chart.html) · [Swing and KAST formulas](SWING.md) · [Rio results](fourth.csv) · [Model weights](openrating.json)
 
 OpenRating is an independent reconstruction. The public data support the mechanism and a close approximation. HLTV's exact lookup tables and rating weights remain private.
 
@@ -12,7 +12,7 @@ OpenRating is an independent reconstruction. The public data support the mechani
 
 Download [win_chart.html](win_chart.html) and open it locally. Change the equipment, players alive, plant state or side that gets a kill. Select any map to compare the fitted odds with the number of real rounds behind each state.
 
-For example, with both teams fully equipped, an opening T kill on Mirage raises the estimate from **47.88% to 68.20%**. The resulting 20.31 percentage points are shared among contributors. A player receiving the entire gain on a 20-round map would add about 1.02 points to their average.
+For example, with both teams fully equipped, an opening T kill on Mirage raises the estimate from **47.96% to 68.75%**. The resulting 20.79 percentage points are shared among contributors. A player receiving the entire gain on a 20-round map would add about 1.04 points to their average.
 
 Only have a scoreboard? Download [the scoreboard calculator](scoreboard/calculator.html). Its [simpler regression](scoreboard/README.md) accepts published Swing or works without it.
 
@@ -33,7 +33,7 @@ python -m pip install -r requirements.txt
 python demo.py path/to/map.dem --sides --round 7
 ```
 
-The command prints the ten players' estimated Swing, rating and KAST. Both flags are optional.
+The command prints the ten players' estimated Swing, rating and KAST. If trade timing could change a player's KAST, the output includes the possible range. Both flags are optional.
 
 - `--sides` adds T and CT breakdowns, including overtime.
 - `--round 7` prints the seventh round's T win probability before and after each scored event, signed player transfers in percentage points, and the final balance.
@@ -42,24 +42,25 @@ The command prints the ten players' estimated Swing, rating and KAST. Both flags
 
 Scoring runs locally. No upload, API token, model training or research archive is required.
 
-## Accuracy on a separate tournament
+## Accuracy on IEM Rio
 
-The current model used 179 maps from Cologne and Astana for training. We froze it before scoring 70 maps at IEM Rio, covering 1,427 rounds, 30 series and 700 player-map scores.
+Version 4 estimates the cost of failed trades and updates the win probabilities for each map. We fit the parameters on 179 maps from Cologne and Astana. We examined Rio errors while developing version 4, so these results are retrospective. The [frozen version 3 comparison](RESEARCH.md) preserves the original tournament test.
 
-| Metric | Mean absolute error | 90th percentile error | R² |
+| Metric across 700 player-map scores | Mean absolute error | 90th percentile error | R² |
 | --- | ---: | ---: | ---: |
-| Round Swing | 0.660 pp | 1.387 pp | 0.969 |
-| Rating 3.0 | 0.0436 | 0.0932 | 0.983 |
-| KAST | 0.241 pp | 0.047 pp | 0.994 |
+| Round Swing | 0.558 pp | 1.176 pp | 0.9768 |
+| Rating 3.0 | 0.0400 | 0.0827 | 0.9854 |
+| KAST | 0.167 pp | 0.047 pp | 0.9961 |
 
-645 of 700 ratings were within 0.10. A few large KAST misses pull the mean above the 90th percentile. The [full results](rio.csv) include every prediction and source link. The `model` column is the current Swing estimate. The `rating_given_swing` column is a diagnostic using published side Swing and is excluded from the headline result.
+Of the 700 estimates, 599 were within one percentage point of published Swing, 665 were within 0.10 rating and 680 matched the displayed KAST. A few one-round KAST misses pull the mean above the 90th percentile. See [the complete results](fourth.csv) and [uncertainty analysis](SWING.md#how-close-is-it).
 
 The benchmark uses replay tables parsed with awpy. The local demo command uses demoparser2 directly and was smoke-tested separately. Raw-demo accuracy, player substitutions and other patches remain unverified.
 
 ## How the research works
 
-- [Current methodology](RESEARCH.md) covers the experimental design, competing rules, uncertainty and known errors.
-- [Probability table](probabilities.csv) contains observed win counts and fitted odds for 3,150 game states. [Opening odds](openings.csv) and [independently inferred starting odds](implied.csv) give two ways to inspect map effects.
+- [Version 4](SWING.md) explains the revised transfers, calibration, trade clock and remaining uncertainty.
+- [Versions 1 to 3](RESEARCH.md) covers the experimental design, competing rules, uncertainty and known errors.
+- [Probability table](refined.csv) contains observed win counts and fitted odds for 3,150 game states. [Opening odds](openings.csv) and [independently inferred starting odds](implied.csv) give two ways to inspect map effects.
 - [Rule comparisons](rules.csv) test different trade windows, credit assignments and bomb plant rules.
 - [Initial study](METHODS.md) and [playoff explorer](explorer.html) preserve the first model. [Astana results](astana.csv) compare the first and second versions.
 
@@ -73,7 +74,7 @@ python scoreboard/fit.py
 python win_chart.py
 ```
 
-For the full replay study, install curl and allow at least 6 GB of space. The following commands download the selected tables, reproduce the first two studies, fit the current model, then evaluate on Rio. They overwrite generated model and result files.
+For the full replay study, install curl and allow at least 6 GB of space. The following commands download the selected tables, reproduce the first two studies, fit the current model and evaluate it on Rio. They overwrite generated model and result files.
 
 ```sh
 python fetch.py --astana --rio
@@ -84,6 +85,10 @@ python validate.py --rules --train --evaluate
 python openrating.py
 python rio.py
 python balance_fit.py
+python clock_audit.py
+python refine.py
+python benchmark.py
+python fallback.py
 python win_chart.py
 ```
 

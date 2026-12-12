@@ -77,6 +77,7 @@ def read_map(path):
             events.append(
                 {
                     "tick": int(k.tick),
+                    "world": k.weapon == "world",
                     "killer": "" if friendly else killer,
                     "friendly": killer
                     if friendly and killer in roster_names and k.weapon != "world"
@@ -113,7 +114,23 @@ def load_all(base=Path(".cache"), matches=None):
         if not cache.exists():
             rounds = read_map(path.parent)
             cache.write_text(json.dumps(rounds))
-        records[(int(match), level)].extend(json.loads(cache.read_text()))
+        rounds = json.loads(cache.read_text())
+        if any("world" not in e for r in rounds for e in r["events"]):
+            # Upgrade older caches without reading the full tick table again.
+            kills = pd.read_parquet(
+                path.with_name("kills.parquet"),
+                columns=["tick", "victim_name", "weapon"],
+            )
+            worlds = {
+                (row.tick, name(row.victim_name))
+                for row in kills.itertuples()
+                if row.weapon == "world"
+            }
+            for r in rounds:
+                for e in r["events"]:
+                    e["world"] = (e["tick"], e["victim"]) in worlds
+            cache.write_text(json.dumps(rounds))
+        records[(int(match), level)].extend(rounds)
     return records
 
 

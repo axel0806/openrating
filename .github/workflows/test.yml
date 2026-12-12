@@ -19,3 +19,4 @@ jobs:
       - run: python scoreboard/fit.py
       - run: python -c "from stability import bootstrap; bootstrap()"
       - run: python demo.py --help
+      - run: python -c "import pandas as pd; from benchmark import report; report(pd.read_csv('fourth.csv'))"

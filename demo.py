@@ -11,8 +11,8 @@ import pandas as pd
 import zstandard
 from demoparser2 import DemoParser
 
-from openrating import analyze, load_model
-from second import ledger, prediction
+from fourth import analyze, ledger, refined_prediction
+from openrating import load_model
 
 
 @contextmanager
@@ -42,6 +42,8 @@ def parse(path):
                 "player_death",
                 "player_hurt",
                 "round_freeze_end",
+                "round_start",
+                "round_officially_ended",
                 "round_end",
                 "round_announce_match_start",
                 "bomb_planted",
@@ -96,8 +98,19 @@ def parse(path):
                 "Requires a 5v5 server replay with ten distinct, stable player names"
             )
 
-        def inside(e, freeze=freeze, end=end):
-            return freeze <= e.tick <= end.tick
+        # KAST and scoreboard totals include exits. Swing stops at round_end.
+        stop = min(
+            (
+                x.tick
+                for kind in ("round_start", "round_officially_ended")
+                for x in events(kind)
+                if x.tick > end.tick
+            ),
+            default=end.tick + 321,
+        )
+
+        def inside(e, freeze=freeze, stop=stop):
+            return freeze <= e.tick < stop
 
         plant = next((e.tick for e in events("bomb_planted") if inside(e)), None)
         defuser = next((e.user_name for e in events("bomb_defused") if inside(e)), "")
@@ -134,6 +147,7 @@ def parse(path):
             kills.append(
                 {
                     "tick": k.tick,
+                    "world": k.weapon == "world",
                     "killer": a,
                     "friendly": k.attacker_name
                     if not a and k.attacker_name in side and k.weapon != "world"
@@ -184,22 +198,29 @@ def main():
     print(
         f"{level} | {len(rounds)} rounds | estimated Swing in percentage points per round"
     )
-    print("Player                    Swing    Rating   KAST")
+    print("Player                    Swing    Rating   KAST    Range if timing matters")
     for p, splits in sorted(scores.items(), key=lambda item: -item[1]["all"]["swing"]):
         for side in ["all", "t", "ct"] if args.sides else ["all"]:
             if side not in splits:
                 continue
             row = splits[side]
             label = p if side == "all" else f"  {side.upper()} ({row['rounds']} rounds)"
+            interval = ""
+            if row["min_kast"] != row["max_kast"]:
+                interval = f"   {row['min_kast']:.1f}% to {row['max_kast']:.1f}%"
             print(
-                f"{label:24} {row['swing']:+6.2f}    {row['rating']:5.2f}   {row['kast']:4.1f}%"
+                f"{label:24} {row['swing']:+6.2f}    {row['rating']:5.2f}   {row['kast']:4.1f}%{interval}"
             )
     if args.round is not None:
         if not 1 <= args.round <= len(rounds):
             cli.error("Round out of range")
         trace = []
         totals = ledger(
-            level, rounds[args.round - 1], prediction(config), config, trace=trace
+            level,
+            rounds[args.round - 1],
+            refined_prediction(config),
+            config,
+            trace=trace,
         )
         print("Tick    T win chance       Event and player transfers (pp)")
         for tick, before, after, label, changes in trace:

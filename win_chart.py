@@ -65,12 +65,12 @@ el('filters').onchange=render
 render()
 </script>
 <!--end-->
-<p>Estimates use 179 maps in Cologne and Astana. Observed counts are from these two events. HLTV's full reference data are unavailable. The model treats eliminating the final opponent as decisive even after a plant. <a href="https://github.com/axel0806/openrating/blob/main/RESEARCH.md">Methods and limits</a></p></main></html>"""
+<p>Estimates use 179 maps in Cologne and Astana. Observed counts are from these two events. HLTV's full reference data are unavailable. The model treats eliminating the final opponent as decisive even after a plant. <a href="https://github.com/axel0806/openrating/blob/main/SWING.md">Methods and limits</a></p></main></html>"""
 
 if __name__ == "__main__":
-    df = pd.read_csv("probabilities.csv")
+    df = pd.read_csv("refined.csv")
     data = [
-        [p, int(n), int(w)] for p, n, w in df[["fitted", "rounds", "t_wins"]].values
+        [p, int(n), int(w)] for p, n, w in df[["refined", "rounds", "t_wins"]].values
     ]
     Path("win_chart.html").write_text(
         PAGE.replace("__DATA__", json.dumps(data, separators=(",", ":"))) + "\n",
