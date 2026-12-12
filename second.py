@@ -300,7 +300,8 @@ def fit(data, truth, reg=0.30, mask=None, fixed=None):
     if not opt.success:
         raise RuntimeError(opt.message)
     return {
-        "shares": dict(zip(SHARES, coefs)), "adjustments": dict(zip(names, opt.x[n:]))
+        "shares": dict(zip(SHARES, coefs)),
+        "adjustments": dict(zip(names, opt.x[n:])),
     }
 
 
@@ -315,6 +316,6 @@ def fast(data, cfg, truth):
 
 
 def training():
-    g = {k: v for k, v in load_all().items() if 2394971 <= k[0] <= 2395002}
+    g = load_all(matches=range(2394971, 2395003))
     d = sides().query("match>=2394971")
     return g, d

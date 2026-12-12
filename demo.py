@@ -2,7 +2,6 @@
 
 import argparse
 import gzip
-import json
 import tempfile
 from collections import Counter, defaultdict
 from contextlib import contextmanager
@@ -12,8 +11,8 @@ import pandas as pd
 import zstandard
 from demoparser2 import DemoParser
 
-from rating import estimate, map_stats
-from swing import probability, score_map, score_round
+from openrating import analyze, load_model
+from second import ledger, prediction
 
 
 @contextmanager
@@ -141,7 +140,9 @@ def parse(path):
                     else "",
                     "victim": v,
                     "damage": dict(damage[v]),
-                    "assist": k.assister_name if not k.assistedflash and k.assister_name in side else "",
+                    "assist": k.assister_name
+                    if not k.assistedflash and k.assister_name in side
+                    else "",
                     "flash": flash,
                     "kit": any(x.has_defuser for x in ct),
                     "defusing": any(x.is_defusing for x in ct),
@@ -172,28 +173,33 @@ def main():
     cli.add_argument(
         "--round", type=int, help="Show the probability ledger for this one-based round"
     )
+    cli.add_argument(
+        "--sides", action="store_true", help="Include T and CT ratings and Swing"
+    )
     args = cli.parse_args()
     with unpack(args.demo) as path:
         level, rounds = parse(path)
-    config = json.loads(Path(__file__).with_name("model.json").read_text())
-    predict = probability(config["weights"])
-    options = config["shares"]
+    config = load_model()
+    scores = analyze(level, rounds, config)
     print(
-        f"{level} · {len(rounds)} rounds · estimated Swing, percentage points per round"
+        f"{level} | {len(rounds)} rounds | estimated Swing in percentage points per round"
     )
-    net = score_map(level, rounds, predict, **options)
-    stats = map_stats(rounds)
-    print("Player                    Swing    Rating proxy")
-    for player, value in sorted(
-        ((p, net.get(p, 0.0)) for p in stats), key=lambda item: -item[1]
-    ):
-        print(f"{player:24} {value:+.2f}      {estimate(stats[player], value):.2f}")
+    print("Player                    Swing    Rating   KAST")
+    for p, splits in sorted(scores.items(), key=lambda item: -item[1]["all"]["swing"]):
+        for side in ["all", "t", "ct"] if args.sides else ["all"]:
+            if side not in splits:
+                continue
+            row = splits[side]
+            label = p if side == "all" else f"  {side.upper()} ({row['rounds']} rounds)"
+            print(
+                f"{label:24} {row['swing']:+6.2f}    {row['rating']:5.2f}   {row['kast']:4.1f}%"
+            )
     if args.round is not None:
         if not 1 <= args.round <= len(rounds):
             cli.error("Round out of range")
         trace = []
-        totals = score_round(
-            level, rounds[args.round - 1], predict, trace=trace, **options
+        totals = ledger(
+            level, rounds[args.round - 1], prediction(config), config, trace=trace
         )
         print("Tick   T win chance before → after   Kill and credit split")
         for tick, before, after, k, v, credit in trace:
@@ -202,7 +208,7 @@ def main():
                 or "friendly penalty"
             )
             print(f"{tick:6}  {before:6.1%} → {after:6.1%}    {k} → {v}   {split}")
-        print("Net including round-end transfers (pp)")
+        print("Net including plant and round-end transfers (pp)")
         for p, v in totals.items():
             print(f"{p:24} {100 * v:+.2f}")
 

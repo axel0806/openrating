@@ -134,8 +134,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--astana", action="store_true", help="Include the external test event"
     )
+    parser.add_argument(
+        "--rio", action="store_true", help="Include IEM Rio for third-event validation"
+    )
     args = parser.parse_args()
     ids = set(range(2394971, 2395003))
     if args.astana:
         ids.update(range(2394116, 2394157))
+    if args.rio:
+        ids.update(range(2393081, 2393089))
+        ids.update(range(2393224, 2393246))
     fetch({str(i) for i in ids}, True)

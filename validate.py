@@ -89,7 +89,7 @@ def train():
 
 
 def evaluate(cfg):
-    games = {k: v for k, v in load_all().items() if 2394116 <= k[0] <= 2394156}
+    games = load_all(matches=range(2394116, 2394157))
     truth = totals().query("match<=2394156")
     assert len(games) == 96 and len(truth) == 960, "Run python fetch.py --astana"
     print(len(games), "maps", sum(map(len, games.values())), "rounds")

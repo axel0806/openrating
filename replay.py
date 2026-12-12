@@ -102,10 +102,12 @@ def read_map(path):
     return result
 
 
-def load_all(base=Path(".cache")):
+def load_all(base=Path(".cache"), matches=None):
     records = defaultdict(list)
     for path in sorted(base.glob("[0-9]*/m*_de_*/ticks.parquet")):
         match = path.parents[1].name
+        if matches is not None and int(match) not in matches:
+            continue
         level = path.parent.name.split("_de_")[1]
         cache = path.with_name("events-v5.json")
         if not cache.exists():
