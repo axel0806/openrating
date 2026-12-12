@@ -141,6 +141,7 @@ def parse(path):
                     else "",
                     "victim": v,
                     "damage": dict(damage[v]),
+                    "assist": k.assister_name if not k.assistedflash and k.assister_name in side else "",
                     "flash": flash,
                     "kit": any(x.has_defuser for x in ct),
                     "defusing": any(x.is_defusing for x in ct),

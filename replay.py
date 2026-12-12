@@ -83,6 +83,7 @@ def read_map(path):
                     else "",
                     "victim": v,
                     "damage": dict(shares),
+                    "assist": name(k.assister_name) if not k.assistedflash else "",
                     "flash": flash if flash in roster_names else "",
                     "kit": (int(k.tick) - 1 in kit_ticks),
                 }
@@ -106,7 +107,7 @@ def load_all(base=Path(".cache")):
     for path in sorted(base.glob("[0-9]*/m*_de_*/ticks.parquet")):
         match = path.parents[1].name
         level = path.parent.name.split("_de_")[1]
-        cache = path.with_name("events-v4.json")
+        cache = path.with_name("events-v5.json")
         if not cache.exists():
             rounds = read_map(path.parent)
             cache.write_text(json.dumps(rounds))

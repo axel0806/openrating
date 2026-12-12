@@ -12,7 +12,7 @@ from swing import probability, states
 
 def main():
     truth = labels().swing
-    games = load_all()
+    games = {k: v for k, v in load_all().items() if 2394971 <= k[0] <= 2395002}
     config = json.loads(Path("model.json").read_text())
     f = probability(config["weights"])
     counts = {}

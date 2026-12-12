@@ -128,4 +128,14 @@ def fetch(ids, ticks=False):
 
 
 if __name__ == "__main__":
-    fetch({str(i) for i in range(2394971, 2395003)}, True)
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--astana", action="store_true", help="Include the external test event"
+    )
+    args = parser.parse_args()
+    ids = set(range(2394971, 2395003))
+    if args.astana:
+        ids.update(range(2394116, 2394157))
+    fetch({str(i) for i in ids}, True)
