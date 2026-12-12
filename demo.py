@@ -183,6 +183,7 @@ def parse(path):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--version", action="version", version="OpenRating 1.0.0")
     cli.add_argument("demo", type=Path)
     cli.add_argument(
         "--round", type=int, help="Show the probability ledger for this one-based round"

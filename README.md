@@ -8,6 +8,26 @@ Estimate **Round Swing, Rating 3.0 and KAST** from a Counter-Strike 2 server dem
 
 OpenRating is an independent reconstruction. The public data support the mechanism and a close approximation. HLTV's exact lookup tables and rating weights remain private.
 
+## OpenRating 1.0
+
+[Latest stable release](https://github.com/axel0806/openrating/releases/latest) ? [Go API](openrating.go) ? [Python CLI](demo.py)
+
+The first stable release packages the version 4 research model. The release number identifies the software. The research version identifies the scoring experiment.
+
+To score decoded rounds inside a Go app, run `go get github.com/axel0806/openrating@v1.0.0`. The library requires Go 1.23 or newer and embeds all model data. It runs offline with no Python runtime or external dependencies.
+
+```go
+import "github.com/axel0806/openrating"
+
+func score(rounds []openrating.Round) (map[string]openrating.Splits, error) {
+    return openrating.Analyze("de_mirage", rounds)
+}
+```
+
+Supply one complete 5v5 map with stable player IDs. Each result contains `All`, `T` and `CT` scores with rounds, estimated rating, Swing in percentage points per round, KAST and its timing range. Use `openrating.Version` to identify the embedded version. [StrafeAccuracy](https://github.com/axel0806/strafeaccuracy) uses these scores alongside movement statistics.
+
+Run `python go_parity.py` to compare synthetic rounds in Go and Python. Add `--archive` after fetching the replay study to check all 249 maps on identical events. This tests the scoring logic. Different parsers can extract different event data. Run `python go_parity.py --refresh` after retraining to refresh the fallback odds for unseen maps.
+
 ## Try it without Python
 
 Download [win_chart.html](win_chart.html) and open it locally. Change the equipment, players alive, plant state or side that gets a kill. Select any map to compare the fitted odds with the number of real rounds behind each state.
