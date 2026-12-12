@@ -1,4 +1,4 @@
-﻿# Estimating HLTV Rating 3.0 from a map scoreboard
+# Estimating HLTV Rating 3.0 from a map scoreboard
 
 Open [calculator.html](calculator.html) locally to try the estimates. To repeat the fits, run `python scoreboard/fit.py` from the project root with NumPy and pandas installed. The script reads the local [maps.csv](maps.csv) snapshot. It needs no network access.
 
@@ -36,7 +36,6 @@ The six-input model had test R² of 0.946 and a worst miss of 0.180. On Mirage a
 
 ## Limits
 
-These coefficients capture correlations between raw scoreboard columns and published results. They cannot identify the weights on HLTV’s internal normalized components. The same raw stats can come from different buys, trade windows and round states. The scoreboard supplies Swing, so the stronger estimate depends on part of the system being approximated. Predicting Swing from demo events and validating those predictions would be a separate experiment. Neither model has been validated against locally parsed stats, long-run event averages or different rating versions. Two days of play provide limited evidence of generalization.
+These coefficients capture correlations between raw scoreboard columns and published results. They cannot identify the weights on HLTV’s internal normalized components. The same raw stats can come from different buys, trade windows and round states. The scoreboard supplies Swing, so the stronger estimate depends on part of the system being approximated. The [replay experiment](../METHODS.md) separately evaluates both regressions using reconstructed inputs on a different event. Long-run averages and other rating versions remain untested. Two days of play provide limited evidence of generalization.
 
 See HLTV’s [original methodology](https://www.hltv.org/news/42485/introducing-rating-30), [weight changes](https://www.hltv.org/news/43047/rating-30-adjustments-go-live) and [2026 calibration update](https://www.hltv.org/news/45596/rating-30-receives-small-accuracy-improvements).
-

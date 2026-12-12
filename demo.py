@@ -1,0 +1,210 @@
+"""Local command for server replays. No online requests or persistent demo copies."""
+
+import argparse
+import gzip
+import json
+import tempfile
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+from pathlib import Path
+
+import pandas as pd
+import zstandard
+from demoparser2 import DemoParser
+
+from rating import estimate, map_stats
+from swing import probability, score_map, score_round
+
+
+@contextmanager
+def unpack(path):
+    if path.suffix == ".dem":
+        yield path
+        return
+    if path.suffix not in (".gz", ".zst"):
+        raise ValueError("Expected .dem, .dem.gz or .dem.zst")
+    with tempfile.TemporaryDirectory() as temp:
+        dest = Path(temp) / "match.dem"
+        opener = gzip.open if path.suffix == ".gz" else zstandard.open
+        with opener(path, "rb") as src, dest.open("wb") as out:
+            while block := src.read(1024**2):
+                if out.tell() + len(block) > 3 * 1024**3:
+                    raise ValueError("Replay exceeds 3 GiB")
+                out.write(block)
+        yield dest
+
+
+def parse(path):
+    parser = DemoParser(str(path))
+    level = parser.parse_header()["map_name"].removeprefix("de_")
+    frames = dict(
+        parser.parse_events(
+            [
+                "player_death",
+                "player_hurt",
+                "round_freeze_end",
+                "round_end",
+                "round_announce_match_start",
+                "bomb_planted",
+                "bomb_defused",
+            ],
+            other=["is_warmup_period"],
+        )
+    )
+
+    def events(key):
+        return [
+            r
+            for r in frames.get(key, pd.DataFrame()).itertuples()
+            if not r.is_warmup_period
+        ]
+
+    start = max((x.tick for x in events("round_announce_match_start")), default=0)
+    freezes = [e.tick for e in events("round_freeze_end") if e.tick >= start]
+    deaths = sorted(events("player_death"), key=lambda x: x.tick)
+    ticks = freezes + [e.tick - 1 for e in deaths]
+    if not freezes or not deaths:
+        raise ValueError("No complete competitive rounds found")
+    columns = [
+        "health",
+        "has_defuser",
+        "current_equip_value",
+        "team_num",
+        "is_defusing",
+    ]
+    samples = parser.parse_ticks(columns, ticks=sorted(set(ticks)))
+    grouped = {tick: frame for tick, frame in samples.groupby("tick")}
+    rounds = []
+    previous_end = -1
+    for end in events("round_end"):
+        if end.tick < start or end.winner not in ["CT", "T"]:
+            continue
+        freeze = max((t for t in freezes if previous_end < t < end.tick), default=None)
+        previous_end = end.tick
+        if freeze not in grouped:
+            raise ValueError("Missing freeze-end roster")
+        team = {
+            s: {
+                p.name: int(p.current_equip_value)
+                for p in grouped[freeze].itertuples()
+                if p.team_num == n
+            }
+            for n, s in [(2, "t"), (3, "ct")]
+        }
+        side = {p: s for s in team for p in team[s]}
+        if len(side) != 10 or len(team["ct"]) != 5:
+            raise ValueError(
+                "Requires a 5v5 server replay with ten distinct, stable player names"
+            )
+
+        def inside(e, freeze=freeze, end=end):
+            return freeze <= e.tick <= end.tick
+
+        plant = next((e.tick for e in events("bomb_planted") if inside(e)), None)
+        defuser = next((e.user_name for e in events("bomb_defused") if inside(e)), "")
+        damage = defaultdict(Counter)
+        hp = Counter()
+        for h in sorted(filter(inside, events("player_hurt")), key=lambda x: x.tick):
+            v = h.user_name
+            amount = max(0, min(h.dmg_health, 100 - hp[v]))
+            hp[v] += amount
+            if h.attacker_name in side and side[h.attacker_name] != side.get(v):
+                damage[v][h.attacker_name] += amount
+        dealt = Counter()
+        for contributions in damage.values():
+            dealt.update(contributions)
+        kills = []
+        for k in filter(inside, deaths):
+            v = k.user_name
+            if v not in side:
+                raise ValueError("Player name changed mid-round")
+            a = (
+                k.attacker_name
+                if k.attacker_name in side and side[k.attacker_name] != side[v]
+                else ""
+            )
+            flash = (
+                k.assister_name if k.assistedflash and k.assister_name in side else ""
+            )
+            state = grouped.get(k.tick - 1)
+            ct = (
+                []
+                if state is None
+                else [x for x in state.itertuples() if x.team_num == 3 and x.health > 0]
+            )
+            kills.append(
+                {
+                    "tick": k.tick,
+                    "killer": a,
+                    "friendly": k.attacker_name
+                    if not a and k.attacker_name in side and k.weapon != "world"
+                    else "",
+                    "victim": v,
+                    "damage": dict(damage[v]),
+                    "flash": flash,
+                    "kit": any(x.has_defuser for x in ct),
+                    "defusing": any(x.is_defusing for x in ct),
+                }
+            )
+        rounds.append(
+            {
+                "teams": team,
+                "dealt": dealt,
+                "plant": plant,
+                "defuser": defuser,
+                "winner": end.winner.lower(),
+                "end": end.tick,
+                "events": kills,
+            }
+        )
+    if (
+        not rounds
+        or len({p for r in rounds for s in r["teams"].values() for p in s}) != 10
+    ):
+        raise ValueError("Expected one complete map with a consistent lineup")
+    return level, rounds
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("demo", type=Path)
+    cli.add_argument(
+        "--round", type=int, help="Show the probability ledger for this one-based round"
+    )
+    args = cli.parse_args()
+    with unpack(args.demo) as path:
+        level, rounds = parse(path)
+    config = json.loads(Path(__file__).with_name("model.json").read_text())
+    predict = probability(config["weights"])
+    options = config["shares"]
+    print(
+        f"{level} · {len(rounds)} rounds · estimated Swing, percentage points per round"
+    )
+    net = score_map(level, rounds, predict, **options)
+    stats = map_stats(rounds)
+    print("Player                    Swing    Rating proxy")
+    for player, value in sorted(
+        ((p, net.get(p, 0.0)) for p in stats), key=lambda item: -item[1]
+    ):
+        print(f"{player:24} {value:+.2f}      {estimate(stats[player], value):.2f}")
+    if args.round is not None:
+        if not 1 <= args.round <= len(rounds):
+            cli.error("Round out of range")
+        trace = []
+        totals = score_round(
+            level, rounds[args.round - 1], predict, trace=trace, **options
+        )
+        print("Tick   T win chance before → after   Kill and credit split")
+        for tick, before, after, k, v, credit in trace:
+            split = (
+                ", ".join(f"{name} {w:.1%}" for name, w in credit.items() if w > 0)
+                or "friendly penalty"
+            )
+            print(f"{tick:6}  {before:6.1%} → {after:6.1%}    {k} → {v}   {split}")
+        print("Net including round-end transfers (pp)")
+        for p, v in totals.items():
+            print(f"{p:24} {100 * v:+.2f}")
+
+
+if __name__ == "__main__":
+    main()
