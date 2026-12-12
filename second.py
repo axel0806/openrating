@@ -193,15 +193,24 @@ def ledger(level, r, predict, cfg, trace=None):
             credit[p] += shares.get(key, 1) * val
         for p, w in credit.items():
             balance[p] += w * delta
-        if trace is not None and e:
+        if trace is not None:
+            if e:
+                tick = e["tick"]
+                actor = e["killer"] or e["friendly"]
+                label = f"{actor} -> {e['victim']}"
+                if not e["killer"]:
+                    label += " (friendly)"
+            elif s[3]:
+                tick, label = r["plant"], "Plant"
+            else:
+                tick, label = r["end"], "Round settlement"
             trace.append(
                 (
-                    e["tick"],
+                    tick,
                     before,
                     after,
-                    e["killer"] or e["friendly"],
-                    e["victim"],
-                    {p: w for p, w in credit.items() if w > 0},
+                    label,
+                    {p: w * delta * 100 for p, w in credit.items() if w},
                 )
             )
     return balance

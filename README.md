@@ -2,15 +2,23 @@
 
 [![Check estimates](https://github.com/axel0806/openrating/actions/workflows/test.yml/badge.svg)](https://github.com/axel0806/openrating/actions/workflows/test.yml)
 
-Estimate **Round Swing and Rating 3.0** from a Counter-Strike 2 server demo. Inspect how much each kill changed the round, who shared the credit and how the estimates compare with published player scores.
+Estimate **Round Swing, Rating 3.0 and KAST** from a Counter-Strike 2 server demo. Inspect a round to see how each event changed the odds and how much credit each player received.
 
-[How Swing works](METHODS.md) · [Fitted parameters](model.json) · [Interactive results](explorer.html) · [Scoreboard calculator](scoreboard/calculator.html)
+[Win probability explorer](win_chart.html) · [Research and formulas](RESEARCH.md) · [Rio results](rio.csv) · [Model weights](openrating.json)
 
-OpenRating is an independent reconstruction. The code and data let you test the assumptions. HLTV's exact probabilities and internal rating coefficients remain unknown.
+OpenRating is an independent reconstruction. The public data support the mechanism and a close approximation. HLTV's exact lookup tables and rating weights remain private.
 
-## Try it
+## Try it without Python
 
-With Python 3.13 installed, clone this repository and activate a virtual environment.
+Download [win_chart.html](win_chart.html) and open it locally. Change the equipment, players alive, plant state or side that gets a kill. Select any map to compare the fitted odds with the number of real rounds behind each state.
+
+For example, with both teams fully equipped, an opening T kill on Mirage raises the estimate from **47.88% to 68.20%**. The resulting 20.31 percentage points are shared among contributors. A player receiving the entire gain on a 20-round map would add about 1.02 points to their average.
+
+Only have a scoreboard? Download [the scoreboard calculator](scoreboard/calculator.html). Its [simpler regression](scoreboard/README.md) accepts published Swing or works without it.
+
+## Analyze a demo
+
+Clone the project and create a virtual environment using Python 3.13.
 
 ```sh
 git clone https://github.com/axel0806/openrating.git
@@ -18,70 +26,71 @@ cd openrating
 python -m venv .venv
 ```
 
-On Windows PowerShell use `.\.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`. Then run
+Activate it with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS and Linux. Then run
 
 ```sh
 python -m pip install -r requirements.txt
-python demo.py path/to/map.dem --round 7
+python demo.py path/to/map.dem --sides --round 7
 ```
 
-The command prints the ten players' estimated Swing and rating. The optional `--round` argument adds a ledger showing win probability before and after each scored event, the credit split and each player's net contribution. Round numbers start at one.
+The command prints the ten players' estimated Swing, rating and KAST. Both flags are optional.
 
-- Accepts `.dem`, `.dem.gz` and `.dem.zst`. Compressed demos expand to temporary storage with a 3 GiB limit.
-- Use one complete competitive 5v5 server replay with ten stable, distinct player names. Reconnects, substitutions, custom rules and round restarts can affect parsing.
-- Scoring runs locally. No upload, API token, model training or research dataset is required.
+- `--sides` adds T and CT breakdowns, including overtime.
+- `--round 7` prints the seventh round's T win probability before and after each scored event, signed player transfers in percentage points, and the final balance.
+- The parser accepts `.dem`, `.dem.gz` and `.dem.zst`. Compressed replays expand to temporary storage with a 3 GiB limit.
+- Use one complete competitive 5v5 server demo with ten stable, distinct player names. The model assumes 64 ticks per second and a 40-second bomb timer. Unseen maps fall back to shared coefficients.
 
-**Only have a scoreboard?** Download [calculator.html](scoreboard/calculator.html) and open it in your browser. Enter published Swing if available or leave it blank for the five-stat regression. See [the formulas and evaluation](scoreboard/README.md).
+Scoring runs locally. No upload, API token, model training or research archive is required.
 
-## Why an opening kill can be worth 22 points or 3
+## Accuracy on a separate tournament
 
-Consider a T opening kill on Mirage. Both sides start with five players, the bomb is unplanted and the Ts have a full buy.
+The current model used 179 maps from Cologne and Astana for training. We froze it before scoring 70 maps at IEM Rio, covering 1,427 rounds, 30 series and 700 player-map scores.
 
-| CT equipment | T win chance before | After | Change |
+| Metric | Mean absolute error | 90th percentile error | R² |
 | --- | ---: | ---: | ---: |
-| Full buy | 44.22% | 66.70% | +22.48 pp |
-| Eco | 94.28% | 97.18% | +2.90 pp |
+| Round Swing | 0.660 pp | 1.387 pp | 0.969 |
+| Rating 3.0 | 0.0436 | 0.0932 | 0.983 |
+| KAST | 0.241 pp | 0.047 pp | 0.994 |
 
-The model gives the same kill less weight when the round was already very likely to go the Ts' way. It divides the change among the finisher, damage contributors, flash assister and traded teammate. A player who earns all 22.48 percentage points in one round adds **+1.12 points** to their average on a 20-round map, before other events.
+645 of 700 ratings were within 0.10. A few large KAST misses pull the mean above the 90th percentile. The [full results](rio.csv) include every prediction and source link. The `model` column is the current Swing estimate. The `rating_given_swing` column is a diagnostic using published side Swing and is excluded from the headline result.
 
-## How close does it get?
+The benchmark uses replay tables parsed with awpy. The local demo command uses demoparser2 directly and was smoke-tested separately. Raw-demo accuracy, player substitutions and other patches remain unverified.
 
-The replay experiment used 1,849 rounds on 83 maps at the [IEM Cologne Major](https://www.hltv.org/results?event=8301). We fit Swing on 64 maps and evaluated on the other 19, covering all seven playoff series. These 190 player-map predictions use reconstructed inputs throughout.
+## How the research works
 
-| Target | Mean absolute error | 90th percentile absolute error | R² |
-| --- | ---: | ---: | ---: |
-| Round Swing | **0.900 pp** | 2.032 pp | 0.921 |
-| Rating with reconstructed Swing | **0.0685** | 0.143 | 0.927 |
-| Rating without Swing | 0.1075 | 0.225 | 0.812 |
+- [Current methodology](RESEARCH.md) covers the experimental design, competing rules, uncertainty and known errors.
+- [Probability table](probabilities.csv) contains observed win counts and fitted odds for 3,150 game states. [Opening odds](openings.csv) and [independently inferred starting odds](implied.csv) give two ways to inspect map effects.
+- [Rule comparisons](rules.csv) test different trade windows, credit assignments and bomb plant rules.
+- [Initial study](METHODS.md) and [playoff explorer](explorer.html) preserve the first model. [Astana results](astana.csv) compare the first and second versions.
 
-Download [explorer.html](explorer.html) and open it locally to compare predictions interactively. The [row-level results](playoffs.csv) include links to the original scoreboards. The rating regression was trained on a separate [500-row scoreboard sample](scoreboard/maps.csv). In that study, supplying published Swing produced 0.052 rating error on 80 test rows. That easier test measures only the final regression.
+## Reproduce the results
 
-The replay benchmark uses parsed tournament tables. The local demo command uses a separate parser and has been smoke-tested on a server replay. Its accuracy on raw demos has not been measured independently. The [methodology](METHODS.md) covers changes made during development, uncertainty, failure cases and the evidence for each rule.
-
-## Reproduce the research
-
-From the repository root, the following checks use only the included data.
+The tests and scoreboard study use only included files.
 
 ```sh
 python -m unittest -v
 python scoreboard/fit.py
-python -c "from stability import bootstrap; bootstrap()"
+python win_chart.py
 ```
 
-To refit Swing, allow about 2 GB for the selected replay tables and have curl available on your PATH.
+For the full replay study, install curl and allow at least 6 GB of space. The following commands download the selected tables, reproduce the first two studies, fit the current model, then evaluate on Rio. They overwrite generated model and result files.
 
 ```sh
-python fetch.py
+python fetch.py --astana --rio
 python study.py
 python stability.py
 python audit.py
-python explorer.py
+python validate.py --rules --train --evaluate
+python openrating.py
+python rio.py
+python balance_fit.py
+python win_chart.py
 ```
 
-1. [fetch.py](fetch.py) reads selected byte ranges from [zhangx1ang's CS2 S-tier demo tables, Part A](https://www.kaggle.com/datasets/zhangx1ang/cs2-s-tier-demos-member-a). It checks ZIP entry CRCs and skips existing files. The archive size is pinned. If the archive changes or range access fails, download the dataset manually and copy the five tables `bomb.parquet`, `damages.parquet`, `kills.parquet`, `rounds.parquet` and `ticks.parquet` into `.cache/<match ID>/m<number>_de_<map>/` for IDs 2394971 through 2395002. Keep every fragment.
-2. [study.py](study.py) reads [cologne.csv](cologne.csv), caches parsed events, fits the curve and shares, and regenerates [model.json](model.json) and [playoffs.csv](playoffs.csv). Clear generated `events-v4.json` files if you change the input tables. Numerical results may vary slightly across platforms.
-3. [stability.py](stability.py) writes [five development folds](folds.csv) and bootstraps the playoff errors by series. [audit.py](audit.py) writes the [map balance audit](balance.csv). [explorer.py](explorer.py) rebuilds the offline chart from the predictions.
+[fetch.py](fetch.py) downloads selected ZIP entries from [zhangx1ang's CS2 S-tier demo tables, Part A](https://www.kaggle.com/datasets/zhangx1ang/cs2-s-tier-demos-member-a), checks CRCs and skips existing files. It expects a specific archive size. If range requests fail, extract `bomb.parquet`, `damages.parquet`, `kills.parquet`, `rounds.parquet` and `ticks.parquet` into `.cache/<match ID>/m<number>_de_<map>/` for the IDs in [observations.csv](observations.csv) and [rio_labels.csv](rio_labels.csv). Keep every fragment. Clear generated `events-v5.json` files after changing tables.
+
+[replay.py](replay.py) joins 269 fragments into 249 maps across 103 series. In the label snapshots the replay names techno4k, sh1r0 and chay correspond to techno, sh1ro and chayJESUS where applicable. Row URLs point to the public match pages. Numerical fits may differ slightly across platforms.
 
 ## Sources
 
-HLTV describes [Rating 3.0](https://www.hltv.org/news/42485/introducing-rating-30), the [credit distribution changes](https://www.hltv.org/news/43047/rating-30-adjustments-go-live) and the [2026 accuracy update](https://www.hltv.org/news/45596/rating-30-receives-small-accuracy-improvements). Each observation links to its public match or map. The replay study uses the awpy tables credited above. Raw demos and third-party replay archives are excluded. OpenRating is unaffiliated with HLTV, Valve and the tournament organizers.
+HLTV describes [Rating 3.0](https://www.hltv.org/news/42485/introducing-rating-30), the [credit distribution changes](https://www.hltv.org/news/43047/rating-30-adjustments-go-live) and the [2026 accuracy update](https://www.hltv.org/news/45596/rating-30-receives-small-accuracy-improvements). Match results are from [Cologne](https://www.hltv.org/results?event=8301), [Astana](https://www.hltv.org/results?event=8049) and [Rio](https://www.hltv.org/results?event=8242). Raw demos and third-party replay archives are excluded. OpenRating is unaffiliated with HLTV, Valve and the tournament organizers.

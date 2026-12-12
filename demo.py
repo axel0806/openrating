@@ -201,13 +201,13 @@ def main():
         totals = ledger(
             level, rounds[args.round - 1], prediction(config), config, trace=trace
         )
-        print("Tick   T win chance before → after   Kill and credit split")
-        for tick, before, after, k, v, credit in trace:
-            split = (
-                ", ".join(f"{name} {w:.1%}" for name, w in credit.items() if w > 0)
-                or "friendly penalty"
+        print("Tick    T win chance       Event and player transfers (pp)")
+        for tick, before, after, label, changes in trace:
+            split = ", ".join(
+                f"{p} {value:+.2f}"
+                for p, value in sorted(changes.items(), key=lambda item: -item[1])
             )
-            print(f"{tick:6}  {before:6.1%} → {after:6.1%}    {k} → {v}   {split}")
+            print(f"{tick:6}  {before:6.1%} -> {after:6.1%}    {label}   {split}")
         print("Net including plant and round-end transfers (pp)")
         for p, v in totals.items():
             print(f"{p:24} {100 * v:+.2f}")
