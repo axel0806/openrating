@@ -4,7 +4,7 @@
 
 Estimate **Round Swing and Rating 3.0** from a Counter-Strike 2 server demo. Inspect how much each kill changed the round, who shared the credit and how the estimates compare with published player scores.
 
-[How Swing works](METHODS.md) · [Fitted parameters](model.json) · [Playoff predictions](playoffs.csv) · [Scoreboard calculator](scoreboard/calculator.html)
+[How Swing works](METHODS.md) · [Fitted parameters](model.json) · [Interactive results](explorer.html) · [Scoreboard calculator](scoreboard/calculator.html)
 
 OpenRating is an independent reconstruction. The code and data let you test the assumptions. HLTV's exact probabilities and internal rating coefficients remain unknown.
 
@@ -54,7 +54,7 @@ The replay experiment used 1,849 rounds on 83 maps at the [IEM Cologne Major](ht
 | Rating with reconstructed Swing | **0.0685** | 0.143 | 0.927 |
 | Rating without Swing | 0.1075 | 0.225 | 0.812 |
 
-The [row-level results](playoffs.csv) include links to the original scoreboards. The rating regression was trained on a separate [500-row scoreboard sample](scoreboard/maps.csv). In that study, supplying published Swing produced 0.052 rating error on 80 test rows. That easier test measures only the final regression.
+Download [explorer.html](explorer.html) and open it locally to compare predictions interactively. The [row-level results](playoffs.csv) include links to the original scoreboards. The rating regression was trained on a separate [500-row scoreboard sample](scoreboard/maps.csv). In that study, supplying published Swing produced 0.052 rating error on 80 test rows. That easier test measures only the final regression.
 
 The replay benchmark uses parsed tournament tables. The local demo command uses a separate parser and has been smoke-tested on a server replay. Its accuracy on raw demos has not been measured independently. The [methodology](METHODS.md) covers changes made during development, uncertainty, failure cases and the evidence for each rule.
 
@@ -75,11 +75,12 @@ python fetch.py
 python study.py
 python stability.py
 python audit.py
+python explorer.py
 ```
 
 1. [fetch.py](fetch.py) reads selected byte ranges from [zhangx1ang's CS2 S-tier demo tables, Part A](https://www.kaggle.com/datasets/zhangx1ang/cs2-s-tier-demos-member-a). It checks ZIP entry CRCs and skips existing files. The archive size is pinned. If the archive changes or range access fails, download the dataset manually and copy the five tables `bomb.parquet`, `damages.parquet`, `kills.parquet`, `rounds.parquet` and `ticks.parquet` into `.cache/<match ID>/m<number>_de_<map>/` for IDs 2394971 through 2395002. Keep every fragment.
 2. [study.py](study.py) reads [cologne.csv](cologne.csv), caches parsed events, fits the curve and shares, and regenerates [model.json](model.json) and [playoffs.csv](playoffs.csv). Clear generated `events-v4.json` files if you change the input tables. Numerical results may vary slightly across platforms.
-3. [stability.py](stability.py) writes [five development folds](folds.csv) and bootstraps the playoff errors by series. [audit.py](audit.py) writes the [map balance audit](balance.csv).
+3. [stability.py](stability.py) writes [five development folds](folds.csv) and bootstraps the playoff errors by series. [audit.py](audit.py) writes the [map balance audit](balance.csv). [explorer.py](explorer.py) rebuilds the offline chart from the predictions.
 
 ## Sources
 
