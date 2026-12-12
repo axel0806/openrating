@@ -1,0 +1,8 @@
+.cache/
+.venv/
+__pycache__/
+*.dem*
+*.rar
+*.zip
+*.parquet
+.env*

@@ -1,0 +1,27 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rating 3.0 estimation experiment</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,#20252a);font:14px/1.5 var(--font-sans,system-ui)}main{max-width:760px;margin:auto}h2{font-size:16px;margin:0 0 4px}small,.hint{color:var(--muted-foreground,#888);font-size:12px}.bars{margin:15px 0 20px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 12px;font-size:13px;font-variant-numeric:tabular-nums}.track{height:13px;background:var(--secondary,#eee);border-radius:3px}.track div{height:13px;border-radius:3px;background:var(--chart-2,#298768)}.track:first-of-type div{background:var(--chart-1,#4778c5)}.track:nth-of-type(3) div{background:var(--success,#349074)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}label{font-size:12px}input{display:block;width:100%;padding:7px 8px;color:inherit;background:var(--background,transparent);border:1px solid var(--border,#bbb);font:inherit;font-size:15px;border-radius:6px;margin-top:3px}input:invalid{border-color:var(--destructive,red)}section{padding:16px;background:var(--card,#f8f8f8);border-radius:var(--radius,10px);border:1px solid var(--border,#ddd)}
+.results{margin-top:16px;padding-top:12px;display:flex;gap:22px;border-top:1px solid var(--border,#ddd)}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}button{font:inherit;color:inherit;background:transparent;cursor:pointer;border:1px solid var(--border,#aaa);border-radius:5px;padding:4px 10px}.hint{margin-top:9px}
+@media(max-width:500px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.results{gap:12px}.bars{font-size:11px;gap:8px}.results small{font-size:11px}}
+</style>
+<main><h2>Mean absolute error on 80 held-out player-map ratings</h2>
+<small>Lower is better · Eight maps from the Singapore Major</small>
+<div class="bars"><span>Kill and death rates</span><div class="track"><div style="width:99.42500000000001%"></div></div><b>0.119</b><span>Five stats</span><div class="track"><div style="width:80.60000000000001%"></div></div><b>0.097</b><span>Five stats + Swing</span><div class="track"><div style="width:43.041666666666664%"></div></div><b>0.052</b><span>Extended + Swing</span><div class="track"><div style="width:41.78333333333333%"></div></div><b>0.050</b></div>
+<section><form><div class="head"><h2>Single-map estimate</h2><button type="reset">Reset</button></div>
+<div class="grid"><label>Rounds<input required type="number" step="1" min="1"  value="21"></label><label>Kills<input required type="number" step="1" min="0"  value="6"></label><label>Deaths<input required type="number" step="1" min="0"  value="15"></label><label>Multi-kill rounds<input required type="number" step="1" min="0"  value="1"></label><label>ADR<input required type="number" step="any" min="0"  value="45.2"></label><label>KAST (%)<input required type="number" step="any" min="0" max="100" value="42.9"></label><label>Swing (pp)<input required type="number" step="any" min="-100" max="100" value="-3.21"></label></div>
+<div class="results"><div><small>With Swing</small><strong></strong></div><div><small>Without Swing</small><strong></strong></div><div id="official"><small>Published</small><strong>0.57</strong></div></div>
+<div class="hint">Example from donk on Mirage against FURIA, December 11, 2026. Enter −3.21 for −3.21% Swing. The estimates use separate regression fits.</div></form></section>
+</main><script>
+const form=document.querySelector('form'),inputs=[...form.querySelectorAll('input')],outputs=document.querySelectorAll('strong')
+function update(){
+ const [r,k,d,m,a,t,s]=inputs.map(e=>e.valueAsNumber)
+ const valid=inputs.slice(0,6).every(e=>e.validity.valid)&&m<=r&&2*m<=k
+ const base=.3146165+(.6174906*k-.6318487*d+.3056574*m)/r+.006454*a+.0036172*t
+ const full=.4356464+(.4310387*k-.1634303*d+.0972438*m)/r+.00394*a+.0023235*t+.0416106*s
+ outputs[0].textContent=valid&&inputs[6].validity.valid?full.toFixed(2):'—'
+ outputs[1].textContent=valid?base.toFixed(2):'—'
+ document.getElementById('official').hidden=inputs.some(e=>e.value!==e.defaultValue)
+}
+form.oninput=update;form.onreset=()=>setTimeout(update);form.onsubmit=e=>e.preventDefault();update()
+</script></html>
